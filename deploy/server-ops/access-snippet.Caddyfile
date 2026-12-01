@@ -12,6 +12,42 @@
     log_append route_group {ops_route_group}
     log_append upstream_headers_ms {rp.upstream.latency_ms}
     log_append proxy_inclusive_ms {rp.upstream.duration_ms}
+    # traffic_diagnostics_v1_begin
+    map {method} {ops_traffic_method} {
+        GET GET
+        POST POST
+        HEAD HEAD
+        OPTIONS OPTIONS
+        PUT PUT
+        PATCH PATCH
+        DELETE DELETE
+        default OTHER
+    }
+    map {path} {ops_traffic_path_kind} {
+        ~(?i)(?:^|/)(?:\.env(?:[./-]|$)|\.git(?:/|$)|\.aws(?:/|$)|\.ssh(?:/|$)|wp-config\.php|docker-compose(?:[.-]|$)|terraform\.tfstate) secret_probe
+        ~(?i)/(?:wp-admin|wp-login\.php|wp-content|wp-includes|xmlrpc\.php|wordpress|phpmyadmin)(?:/|$) cms_probe
+        ~(?i)/(?:phpinfo\.php|info\.php|actuator|solr|jenkins|cgi-bin|server-status|boaform|HNAP1|vendor/phpunit)(?:/|$) server_probe
+        ~^/(?:[^/]+/)?(?:auth|login|register|signin|signup)(?:/|$) account
+        ~^/(?:api|v1)/ api
+        ~^/admin admin
+        ~^/(?:_next|assets|images)/ assets
+        ~^/(?:[^/]+/)?(?:services/[^/]+/[^/]+|helpers/[^/]+)$ public_directory
+        default other
+    }
+    map {http.request.header.User-Agent} {ops_traffic_agent_kind} {
+        ~(?i)(?:nuclei|zgrab|masscan|sqlmap|nikto|nmap) declared_scanner
+        ~(?i)(?:curl|wget|python|httpx|go-http-client|libwww) script_client
+        ~(?i)(?:googlebot|bingbot|duckduckbot|yandexbot|baiduspider) claimed_search_bot
+        ~(?i)(?:mozilla/|safari/|chrome/) browser_like
+        "" missing
+        default other
+    }
+    log_append <traffic_schema 1
+    log_append <traffic_method {ops_traffic_method}
+    log_append <traffic_path_kind {ops_traffic_path_kind}
+    log_append <traffic_agent_kind {ops_traffic_agent_kind}
+    log_append <traffic_peer_network {http.request.remote.host}
+    # traffic_diagnostics_v1_end
     log {
         output file /data/server-ops/{args[0]}.log {
             mode 0640
@@ -26,6 +62,7 @@
                 request delete
                 resp_headers delete
                 user_id delete
+                traffic_peer_network ip_mask 24 48
             }
         }
     }

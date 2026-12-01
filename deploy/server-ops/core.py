@@ -1,4 +1,4 @@
-"""Small, bounded operational history. No request bodies, IPs or credentials in history."""
+"""Bounded operational history; no raw request data or complete peer IPs."""
 import datetime as dt
 import hashlib
 import hmac
@@ -177,6 +177,8 @@ def evaluate(s, previous, history):
                     f"Последний интервал сбора: {item.get('requests', 0)} запросов. HTTP 5xx за окно: {err}; ответов дольше 3 с: {slow}.\n"
                     + status_text + f"Последний CPU проекта: {cpu_text}.\n"
                     "Это предупреждение об объёме HTTP-трафика. Само по себе оно не подтверждает перегрузку или атаку.")
+                from traffic_profile import summary as traffic_summary
+                message += '\n' + traffic_summary(h['projects'].get(p, {}).get('traffic') for h in recent)
                 add("traffic_spike", p, "warning", message, 3)
     older = [h for h in history if 1800 <= s["ts"] - h["ts"] <= 3900]
     if older:

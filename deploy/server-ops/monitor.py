@@ -15,6 +15,7 @@ from core import NY, GIB, connect, get_value, put_value, evaluate, transition, s
 from ledgerhound import collect as collect_ledgerhound
 from runtime_logs import collect as collect_runtime_logs
 from access_timing import observe as observe_timing
+from traffic_profile import observe as observe_traffic
 
 
 class DockerConnection(http.client.HTTPConnection):
@@ -114,6 +115,7 @@ def read_access(directory, db):
                 target['slow'] += int(float(row.get('duration', 0)) > 3)
                 target['response_bytes'] += max(0, int(row.get('size', 0)))
                 target['routes'][route] = target['routes'].get(route, 0) + 1
+                observe_traffic(target, row)
                 observe_timing(target, row)
             except (ValueError, TypeError):
                 gap = True

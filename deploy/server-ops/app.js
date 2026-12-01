@@ -32,7 +32,7 @@ function render(value){data=value;$('login').hidden=true;$('content').hidden=fal
  const active=value.incidents.filter(i=>!i.closed);$('alerts').hidden=!active.length&&value.age_seconds<180;$('alerts').replaceChildren();
  if(value.age_seconds>=180)$('alerts').append(element('strong','Сборщик не обновил данные вовремя. Показания ниже нельзя считать текущими.'));
  for(const a of active)$('alerts').append(element('p',(names[a.project]||a.project)+': '+a.message));
- text('coverage','Фактически собрано '+fmt(value.coverage_hours)+' ч из выбранных '+hours+' ч. Отсутствующая история не считается нулевым расходом.');chart(value.chart,h.mem_total);
+ text('coverage','Фактически собрано '+fmt(value.coverage_hours)+' ч из выбранных '+hours+' ч. Отсутствующая история не считается нулевым расходом.');chart(value.chart,h.mem_total);renderTraffic(value);
  const body=$('project-rows');body.replaceChildren();let routeTotals={};
  for(const [name,p]of projects.sort((a,b)=>(value.totals[b[0]]?.cpu_seconds||0)-(value.totals[a[0]]?.cpu_seconds||0))){const total=value.totals[name]||{};const issues=active.filter(a=>a.project===name);const status=issues.length?badge(issues.length+' предупрежд.',issues.some(a=>a.severity==='critical')?'critical':'warning'):badge('Работает');
   const title=element('span',names[name]||name);title.append(element('br'));title.append(element('small',name));

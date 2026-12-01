@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from core import signed_session, valid_session
+from traffic_profile import empty as empty_traffic, merge as merge_traffic
 
 CONFIG = json.loads(Path(os.environ.get('OPS_AUTH_CONFIG','/run/secrets/ops-auth.json')).read_text())
 STATE = Path(os.environ.get('OPS_STATE','/data'))
@@ -53,9 +54,9 @@ class Handler(BaseHTTPRequestHandler):
                 pending=bool(snap.get('notification_oldest') and time.time()-snap['notification_oldest']>300)
                 return self.respond(200 if age<180 else 503,{'ok':age<180,'age_seconds':age,'notification_backlog':pending})
             except Exception:return self.respond(503,{'ok':False})
-        if path in ['/', '/app.js','/style.css']:
-            name={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[path]
-            kind={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
+        if path in ['/', '/app.js','/traffic.js','/style.css']:
+            name={'/':'index.html','/app.js':'app.js','/traffic.js':'traffic.js','/style.css':'style.css'}[path]
+            kind={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/traffic.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
             return self.respond(200,(Path(__file__).parent/name).read_bytes(),kind)
         if not self.authenticated():return self.respond(401,{'error':'Unauthorized'})
         if path=='/api/state':
@@ -63,23 +64,29 @@ class Handler(BaseHTTPRequestHandler):
                 hours=int(parse_qs(urlsplit(self.path).query).get('hours',['24'])[0]);hours=hours if hours in [12,24,168,720] else 24
                 now=int(time.time());db=sqlite3.connect('file:'+str(STATE/'history.db')+'?mode=ro',uri=True,timeout=3);db.row_factory=sqlite3.Row
                 latest=json.loads((STATE/'snapshot.json').read_text())
-                raw=[json.loads(r[0]) for r in db.execute('SELECT data FROM samples WHERE ts>? ORDER BY ts',(now-min(hours,168)*3600,))]
-                # Downsample charts only; tables/daily totals keep every measurement.
-                stride=max(1,len(raw)//240)
-                chart=[{'ts':r['ts'],'cpu':r['host'].get('cpu_pct'),'memory':r['host']['mem_total']-r['host']['mem_available'],
-                        'requests':sum(p.get('requests',0) for p in r['projects'].values())} for r in raw[::stride]]
+                cutoff=now-min(hours,168)*3600
+                sample_count=db.execute('SELECT count(*) FROM samples WHERE ts>?',(cutoff,)).fetchone()[0]
+                # Stream history: richer diagnostics must not load seven days of
+                # per-project JSON into the dashboard's 96MiB container at once.
+                stride=max(1,sample_count//240);chart=[];first_ts=None
                 incidents=[dict(r) for r in db.execute('SELECT * FROM incidents ORDER BY opened DESC LIMIT 100')]
                 daily=[dict(r) for r in db.execute('SELECT * FROM daily WHERE day>=? ORDER BY day,project',((dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=365)).date().isoformat(),))]
                 notifications=[dict(r) for r in db.execute('SELECT key,created,sent,attempts,error FROM outbox ORDER BY created DESC LIMIT 30')]
                 totals={}
-                for sample in raw:
+                for i,saved in enumerate(db.execute('SELECT data FROM samples WHERE ts>? ORDER BY ts',(cutoff,))):
+                    sample=json.loads(saved[0])
+                    if first_ts is None:first_ts=sample['ts']
+                    if i%stride==0:
+                        chart.append({'ts':sample['ts'],'cpu':sample['host'].get('cpu_pct'),'memory':sample['host']['mem_total']-sample['host']['mem_available'],
+                                      'requests':sum(p.get('requests',0) for p in sample['projects'].values())})
                     for name,p in sample['projects'].items():
-                        agg=totals.setdefault(name,{'cpu_seconds':0,'requests':0,'errors':0,'response_bytes':0,'routes':{}})
+                        agg=totals.setdefault(name,{'cpu_seconds':0,'requests':0,'errors':0,'response_bytes':0,'routes':{},'traffic':empty_traffic()})
+                        if isinstance(p.get('traffic'),dict):merge_traffic([p['traffic']],agg['traffic'])
                         for key in ['cpu_seconds','requests','errors','response_bytes']:agg[key]+=p.get(key,0)
                         for route,count in p.get('routes',{}).items():agg['routes'][route]=agg['routes'].get(route,0)+count
                 result={'latest':latest,'chart':chart,'daily':daily,'incidents':incidents,'notifications':notifications,
                         'totals':totals,
-                        'age_seconds':now-latest['ts'],'coverage_hours':round((now-raw[0]['ts'])/3600,2) if raw else 0,
+                        'age_seconds':now-latest['ts'],'coverage_hours':round((now-first_ts)/3600,2) if first_ts is not None else 0,
                         'hours':hours,'timezone':'America/New_York','cpu_scope':'CPU общего API учтён в AppPlatform; по отдельным тенантам не распределяется.'}
                 if hours==720:
                     result['chart']=[{'ts':int(dt.datetime.fromisoformat(r['day']).replace(tzinfo=dt.timezone.utc).timestamp()),

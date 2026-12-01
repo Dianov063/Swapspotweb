@@ -133,3 +133,38 @@ authorization. The server records submission acceptance, not mailbox placement.
 Retirement: disable only server-ops-collect.timer / server-ops-external.timer and
 stop only server-ops-web; remove only this dashboard's Caddy handlers/imports.
 Do not turn off existing AppPlatform monitor or unrelated service timers.
+
+
+## Traffic-source diagnostics (2026-12-01)
+
+Access records add only early allowlisted HTTP method, coarse path class and
+claimed user-agent class. Full URI/query, body, headers, cookies and UA are still
+removed. The socket-peer address is reduced **before encoding** with Caddy's
+`ip_mask 24 48`; complete IPv4/IPv6 addresses are not retained. A collector guard
+rejects unmasked values. The source may be a reverse proxy, not the end client;
+X-Forwarded-For is not accepted as identity. UA labels are claims, not verified
+search bots or people. A /24 or /48 identifies a network, never one person.
+
+Per interval and dashboard aggregation retains at most16 networks, with explicit
+unknown/overflow counts, and existing seven-day sample retention. The table is
+bounded coverage, not an exact unique-user or arbitrary top-sources estimate.
+Old samples without new fields remain unavailable, not attributed to fabricated
+IPs. Counted paths are `secret_probe`, `cms_probe`, `server_probe`, `account`,
+`api`, `admin`, `assets`, `public_directory`, `other`; these classifications do
+not by themselves prove malicious intent or successful access.
+
+Alerts retain their existing thresholds, deduplication and delivery, adding
+404/method/path/network context to future traffic_spike messages. No scan block,
+mail-routing change, debug logging or raw-source retention is introduced. The
+owner dashboard's authenticated state API and new traffic table expose the same
+coarse aggregates. History aggregation streams rows within the existing96MiB
+limit instead of loading up to seven days of richer JSON at once. Thirty-day
+resource summaries still use existing daily totals; detailed sources use the
+available detailed period. Daily reporting/backup/auth/data services are untouched.
+
+Private validation must demonstrate header spoofing cannot change socket-peer,
+IPv4/IPv6 masking, no request/UA/token data in access records, known classification
+fixtures, unchanged response routing, and unchanged public privacy/security
+headers. Use the exact installed Caddy image and compare adapted configurations
+after removing only the new map/log_append/filter entries. Keep a guarded
+rollback to the exact prior Caddy bytes, collector release and dashboard image.
