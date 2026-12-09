@@ -44,6 +44,8 @@ export default function AssistantDraft({ language }: { language: Language }) {
   const [account, setAccount] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [pilotEmail, setPilotEmail] = useState("");
+  const [pilotCode, setPilotCode] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -76,7 +78,7 @@ export default function AssistantDraft({ language }: { language: Language }) {
           return;
         }
         const [preview, signedIn] = await Promise.all([
-          request<{ name: string | null }>("preview", { claim_key: savedKey }),
+          request<{ name: string | null; pilot_email?: string }>("preview", { claim_key: savedKey }),
           request<{ email: string }>("session").catch((failure: RequestFailure) => {
             if (failure.status === 401) return null;
             throw failure;
@@ -85,6 +87,7 @@ export default function AssistantDraft({ language }: { language: Language }) {
         if (current) {
           setClaimKey(savedKey);
           setName(preview.name || "");
+          setPilotEmail(preview.pilot_email || "");
           setAccount(signedIn?.email || "");
           setScreen(signedIn ? "chooseAccount" : "signIn");
         }
@@ -122,7 +125,12 @@ export default function AssistantDraft({ language }: { language: Language }) {
     setNotice("");
     try {
       if (screen === "register") {
-        await request("register", { claim_key: claimKey, locale: language, email, password, name });
+        const registrationEmail = pilotEmail || email;
+        const result = await request<{ pilot_code?: string }>("register", {
+          claim_key: claimKey, locale: language, email: registrationEmail, password, name,
+        });
+        setPilotCode(result.pilot_code || "");
+        setEmail(registrationEmail);
         setPassword("");
         setScreen("verify");
       } else {
@@ -133,6 +141,7 @@ export default function AssistantDraft({ language }: { language: Language }) {
         setAccount(result.email);
         setPassword("");
         setCode("");
+        setPilotCode("");
         setScreen("chooseAccount");
         await openDraft();
       }
@@ -160,8 +169,9 @@ export default function AssistantDraft({ language }: { language: Language }) {
         setAccount("");
         setScreen("signIn");
       } else {
-        await request(action, { claim_key: claimKey, locale: language, email });
-        setNotice(action === "reset" ? t.resetSent : `${t.emailSent} ${email}`);
+        const result = await request<{ pilot_code?: string }>(action, { claim_key: claimKey, locale: language, email });
+        if (result.pilot_code) setPilotCode(result.pilot_code);
+        else setNotice(action === "reset" ? t.resetSent : `${t.emailSent} ${email}`);
       }
     } catch (failure) {
       showError(failure);
@@ -221,7 +231,8 @@ export default function AssistantDraft({ language }: { language: Language }) {
             {screen !== "verify" ? (
               <>
                 <label className="text-sm font-semibold">{t.email}
-                  <input className={fieldClass} type="email" autoComplete="email" required maxLength={320} value={email}
+                  <input className={fieldClass} type="email" autoComplete="email" required maxLength={320}
+                    value={screen === "register" && pilotEmail ? pilotEmail : email} readOnly={screen === "register" && Boolean(pilotEmail)}
                     onChange={(event) => setEmail(event.target.value)} />
                 </label>
                 <label className="text-sm font-semibold">{t.password}
@@ -232,7 +243,9 @@ export default function AssistantDraft({ language }: { language: Language }) {
               </>
             ) : (
               <>
-                <p>{t.emailSent} <strong>{email}</strong></p>
+                {pilotEmail && pilotCode
+                  ? <p role="status">{t.pilotCode} <strong className="font-mono">{pilotCode}</strong></p>
+                  : <p>{t.emailSent} <strong>{email}</strong></p>}
                 <label className="text-sm font-semibold">{t.code}
                   <input className={fieldClass} autoComplete="one-time-code" inputMode="numeric" required pattern="[0-9]{6}"
                     maxLength={6} value={code} onChange={(event) => setCode(event.target.value)} />
@@ -242,7 +255,7 @@ export default function AssistantDraft({ language }: { language: Language }) {
             {error && <p role="alert" className="text-red-800">{error}</p>}
             {notice && <p role="status">{notice}</p>}
             <button type="submit" disabled={busy} className={buttonClass}>
-              {screen === "register" ? t.send : screen === "verify" ? t.verify : t.signIn}
+              {screen === "register" ? (pilotEmail ? t.getPilotCode : t.send) : screen === "verify" ? t.verify : t.signIn}
             </button>
             {screen === "verify" ? (
               <button type="button" disabled={busy} className={textButton} onClick={() => void doAction("resend")}>{t.resend}</button>
@@ -253,7 +266,7 @@ export default function AssistantDraft({ language }: { language: Language }) {
                   setError("");
                   setNotice("");
                 }}>{screen === "register" ? t.signIn : t.create}</button>
-                {screen === "signIn" && email && (
+                {screen === "signIn" && email && !pilotEmail && (
                   <button type="button" disabled={busy} className={textButton} onClick={() => void doAction("reset")}>{t.reset}</button>
                 )}
               </>

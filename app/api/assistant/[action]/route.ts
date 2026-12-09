@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 const sessionName = "swapspot_assistant_session";
@@ -5,6 +6,11 @@ const cookiePath = "/api/assistant";
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const claimKey = /^[A-Za-z0-9_-]{43}$/;
 const tokenPattern = /^[A-Za-z0-9_-]{24,256}$/;
+const pilotAccountPattern = /^swapspot-mcp-[a-f0-9]{24}@example\.test$/;
+
+function pilotEmail(key: string) {
+  return `swapspot-mcp-${createHash("sha256").update(key).digest("hex").slice(0, 24)}@example.test`;
+}
 
 function respond(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
@@ -27,7 +33,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const base = (process.env.APP_PLATFORM_URL || "").replace(/\/+$/, "");
   const slug = process.env.APP_PLATFORM_APP_SLUG || "swapspot";
-  if (!base || !["swapspot", "swapspot_staging"].includes(slug)) return respond({ error: "unavailable" }, 503);
+  const pilot = process.env.SWAPSPOT_ASSISTANT_PILOT_REGISTRATION === "true";
+  if (!base || !["swapspot", "swapspot_staging"].includes(slug) || (pilot && slug !== "swapspot_staging")) {
+    return respond({ error: "unavailable" }, 503);
+  }
 
   const { action } = await params;
   const maxRequestBytes = 48 * 1024;
@@ -66,6 +75,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   if (Object.hasOwn(authPaths, action)) {
     if (typeof body.claim_key !== "string" || !claimKey.test(body.claim_key)) return respond({ error: "invalid_link" }, 400);
+    if (pilot) {
+      // Only the account derived from this claim can receive a pilot verification code.
+      const allowed = action === "login"
+        ? typeof body.email === "string" && pilotAccountPattern.test(body.email)
+        : action !== "reset" && body.email === pilotEmail(body.claim_key);
+      if (!allowed) return respond({ error: "pilot_account_required" }, 403);
+    }
     // All authentication starts with a valid first-party handoff.
     try {
       const checked = await fetch(base + root + "/preview", {
@@ -152,6 +168,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return response;
   }
   if (action === "session") return respond({ email: data.email });
-  if (action === "register" || action === "resend" || action === "reset") return respond({ ok: true });
+  if (action === "preview" && pilot && typeof body.claim_key === "string") {
+    return respond({ name: data.name, pilot_email: pilotEmail(body.claim_key) });
+  }
+  if (action === "register" || action === "resend") {
+    if (pilot) {
+      if (typeof data.test_verification_code !== "string" || !/^[0-9]{6}$/.test(data.test_verification_code)) {
+        return respond({ error: "pilot_code_unavailable" }, 503);
+      }
+      return respond({ ok: true, pilot_code: data.test_verification_code });
+    }
+    return respond({ ok: true });
+  }
+  if (action === "reset") return respond({ ok: true });
   return respond(data);
 }

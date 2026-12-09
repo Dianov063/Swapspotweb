@@ -11,7 +11,9 @@ const en = {
   code: "Email verification code",
   verify: "Verify email",
   emailSent: "Enter the six-digit code sent to",
-  resend: "Send a new code",
+  resend: "Request a new code",
+  getPilotCode: "Get test code",
+  pilotCode: "Test verification code",
   reset: "Send a password reset link",
   resetSent: "Check your email for a password reset link.",
   signedIn: "Signed in as",
@@ -81,6 +83,8 @@ const en = {
     catalog_item_not_available: "Select a category and service available in this market.",
     unavailable: "SwapSpot is temporarily unavailable. Try again shortly.",
     try_later: "Too many requests. Try again shortly.",
+    pilot_account_required: "Use the account assigned to this draft to register or verify.",
+    pilot_code_unavailable: "The test code could not be opened. Try again shortly.",
   } as Record<string, string>,
 };
 
@@ -97,7 +101,9 @@ const ru: typeof en = {
   code: "Код подтверждения",
   verify: "Подтвердить почту",
   emailSent: "Введите шестизначный код, отправленный на",
-  resend: "Отправить новый код",
+  resend: "Запросить новый код",
+  getPilotCode: "Получить тестовый код",
+  pilotCode: "Тестовый код подтверждения",
   reset: "Отправить ссылку для сброса пароля",
   resetSent: "Проверьте почту. Мы отправили ссылку для сброса пароля.",
   signedIn: "Вы вошли как",
@@ -167,6 +173,8 @@ const ru: typeof en = {
     catalog_item_not_available: "Выберите категорию и услугу, доступные в этой стране.",
     unavailable: "SwapSpot временно недоступен. Попробуйте ещё раз чуть позже.",
     try_later: "Слишком много запросов. Попробуйте ещё раз чуть позже.",
+    pilot_account_required: "Для регистрации и подтверждения используйте тестовый аккаунт этого черновика.",
+    pilot_code_unavailable: "Тестовый код пока недоступен. Попробуйте ещё раз чуть позже.",
   },
 };
 
