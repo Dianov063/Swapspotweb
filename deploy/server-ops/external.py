@@ -5,6 +5,9 @@ from email.message import EmailMessage
 from email.policy import SMTP
 import hashlib
 import json
+import os
+import select
+import signal
 import socket
 import subprocess
 import sys
@@ -16,6 +19,8 @@ from pathlib import Path
 RUN_BUDGET = 32
 CALLBACK_RESERVE = 6
 MAX_RESPONSE = 65536
+MAX_RESULT = MAX_RESPONSE * 8
+USE_FORK = hasattr(os, 'fork')
 
 
 class StageDeadline(TimeoutError):
@@ -29,6 +34,7 @@ def event(stage, phase, **fields):
 
 def request_worker(payload):
     stage = payload['stage']
+    started = time.monotonic()
     original = socket.getaddrinfo
 
     def resolve(*args, **kwargs):
@@ -57,8 +63,64 @@ def request_worker(payload):
                 'socket_timeout' if isinstance(cause, TimeoutError) else
                 'http_error' if isinstance(exc, urllib.error.HTTPError) else 'request_error')
         result = {'ok': False, 'error': code}
-    event(stage, 'http_complete', ok=result['ok'], error=result.get('error'))
+    event(stage, 'http_complete', ok=result['ok'], error=result.get('error'),
+          elapsed_seconds=round(time.monotonic() - started, 3))
     print(json.dumps(result), flush=True)
+
+
+def fork_request(payload, deadline):
+    """Reuse loaded modules on Linux; the child still bounds blocking DNS/HTTP."""
+    reader, writer = os.pipe()
+    try:
+        pid = os.fork()
+    except BaseException:
+        os.close(reader)
+        os.close(writer)
+        raise
+    if pid == 0:
+        os.close(reader)
+        # A separate pipe carries only the bounded result, never argv or logs.
+        sys.stdout = os.fdopen(writer, 'w')
+        try:
+            request_worker(payload)
+        except BaseException:
+            os._exit(1)
+        os._exit(0)
+    os.close(writer)
+    raw = bytearray()
+    try:
+        while b'\n' not in raw:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([reader], [], [], remaining)[0]:
+                raise StageDeadline(payload['stage'])
+            part = os.read(reader, min(65536, MAX_RESULT + 1 - len(raw)))
+            if not part:
+                raise RuntimeError('worker_failed')
+            raw.extend(part)
+            if len(raw) > MAX_RESULT:
+                raise RuntimeError('worker_output_limit')
+        return json.loads(raw)
+    finally:
+        os.close(reader)
+        # Completion of HTTP is the boundary. Interpreter shutdown is not a probe.
+        # Also kill/reap on a deadline so blocked libc calls cannot survive.
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        os.waitpid(pid, 0)
+
+
+def cpu_throttling():
+    """Safe counters from this service's own cgroup, when cgroup v2 is present."""
+    try:
+        relative = next(line[3:] for line in Path('/proc/self/cgroup').read_text().splitlines()
+                        if line.startswith('0::'))
+        stats = dict(line.split() for line in
+                     (Path('/sys/fs/cgroup') / relative.lstrip('/') / 'cpu.stat').read_text().splitlines())
+        return {k: int(stats[k]) for k in ('usage_usec', 'nr_throttled', 'throttled_usec')}
+    except (OSError, ValueError, KeyError, StopIteration):
+        return {}
 
 
 def bounded_request(stage, url, *, timeout=5, deadline=None, headers=None,
@@ -72,20 +134,26 @@ def bounded_request(stage, url, *, timeout=5, deadline=None, headers=None,
                'headers': headers or {}, 'json': parse_json}
     if data is not None:
         payload['data'] = data.decode()
-    event(stage, 'start', budget_seconds=round(budget, 3))
+    before = cpu_throttling()
+    event(stage, 'start', budget_seconds=round(budget, 3),
+          transport='fork' if USE_FORK else 'exec')
     try:
-        # The parent kills and reaps the child even if libc DNS or a trickling
-        # response never returns. Secrets travel through stdin, never argv.
-        child = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--request-worker'],
-            input=json.dumps(payload).encode(), stdout=subprocess.PIPE, timeout=budget,
-            check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    except subprocess.TimeoutExpired:
-        event(stage, 'deadline', elapsed_seconds=round(time.monotonic() - started, 3))
+        if USE_FORK:
+            result = fork_request(payload, started + budget)
+        else:
+            # Windows fallback; Linux avoids charging interpreter imports to
+            # every five-second request under the service's 5% CPU quota.
+            child = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--request-worker'],
+                input=json.dumps(payload).encode(), stdout=subprocess.PIPE, timeout=budget,
+                check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if child.returncode or len(child.stdout) > MAX_RESULT:
+                raise RuntimeError('worker_failed')
+            result = json.loads(child.stdout)
+    except (subprocess.TimeoutExpired, StageDeadline):
+        after = cpu_throttling()
+        event(stage, 'deadline', elapsed_seconds=round(time.monotonic() - started, 3),
+              cpu_delta={k: max(0, after[k] - before[k]) for k in before if k in after})
         raise StageDeadline(stage) from None
-    if child.returncode:
-        event(stage, 'worker_failed', exit_code=child.returncode)
-        raise RuntimeError('worker_failed')
-    result = json.loads(child.stdout)
     event(stage, 'complete', ok=result['ok'], elapsed_seconds=round(time.monotonic() - started, 3))
     if not result['ok']:
         code = result['error']

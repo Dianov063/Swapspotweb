@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from core import connect, transition, save_sample
+from core import connect, transition, save_sample, evaluate
 from test_ops import healthy
 import runtime_logs as runtime
 from access_timing import observe
@@ -29,6 +29,40 @@ def observations(now, **counts):
 
 
 class RuntimeTest(unittest.TestCase):
+    def test_late_valid_helper_uses_collection_end_not_start(self):
+        sample = healthy()
+        started = sample['ts']
+        sample['runtime_logs'] = observations(started + 40)
+        self.assertIn('runtime_collection_unknown',
+                      {f['code'] for f in evaluate(sample, None, [])})
+        sample['collection_finished_at'] = started + 43
+        self.assertNotIn('runtime_collection_unknown',
+                         {f['code'] for f in evaluate(sample, None, [])})
+        sample['runtime_logs']['towhub_web']['counts']['cache_write_errors'] = 1
+        self.assertIn('runtime_cache_write',
+                      {f['code'] for f in evaluate(sample, None, [])})
+
+    def test_invalid_or_stale_completion_cannot_hide_unknown(self):
+        sample = healthy()
+        started = sample['ts']
+        sample['runtime_logs'] = observations(started + 40)
+        for stamp in [None, True, started - 1, started + 121]:
+            sample['collection_finished_at'] = stamp
+            self.assertIn('runtime_collection_unknown',
+                          {f['code'] for f in evaluate(sample, None, [])})
+        sample['collection_finished_at'] = started + 43
+        sample['runtime_logs'] = observations(started - 121)
+        self.assertIn('runtime_collection_unknown',
+                      {f['code'] for f in evaluate(sample, None, [])})
+
+    def test_unknown_diagnostic_never_includes_untrusted_reason(self):
+        values = observations(100)
+        values['towhub_web'].update(ok=False, reason='secret fixture')
+        finding = runtime.assess(values, 102)[0]
+        self.assertNotIn('secret fixture', finding['message'])
+        self.assertIn('schema_or_freshness', finding['message'])
+        self.assertIn('2 с', finding['message'])
+
     def test_contract_success_and_scanner_counts_are_separate(self):
         row = summary(); row.update(invalid_action_ids=3, lines_examined=3)
         self.assertEqual(runtime.parse_summary(0, json.dumps(row).encode()), row)

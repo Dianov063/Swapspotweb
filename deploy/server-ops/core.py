@@ -204,7 +204,12 @@ def evaluate(s, previous, history):
         add('external_watchdog_stale','monitor','critical','Внешний монитор не подтверждал работу более пяти минут',2)
     if 'runtime_logs' in s:
         from runtime_logs import assess as runtime_assess
-        found.extend(runtime_assess(s['runtime_logs'], s['ts']))
+        # ts belongs to the resource-counter baseline at collection start.
+        # Runtime helpers run last; compare their freshness to collection end.
+        observed_at = s.get('collection_finished_at', s['ts'])
+        if type(observed_at) is not int or not s['ts'] <= observed_at <= s['ts'] + 120:
+            observed_at = s['ts']
+        found.extend(runtime_assess(s['runtime_logs'], observed_at))
     if 'ledgerhound' in s:
         # web.py imports session helpers from core; the existing dashboard image
         # does not need the optional host-only collector module.

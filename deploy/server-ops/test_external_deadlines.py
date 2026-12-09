@@ -16,6 +16,10 @@ class ExternalDeadlineTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        # Exercise the portable exec fallback with the existing injected scripts.
+        self.fork_patch = patch.object(external, 'USE_FORK', False)
+        self.fork_patch.start()
+        self.addCleanup(self.fork_patch.stop)
 
     def hanging_worker(self, mode):
         worker = self.root / 'worker.py'

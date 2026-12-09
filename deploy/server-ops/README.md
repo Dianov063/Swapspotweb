@@ -40,6 +40,16 @@ It is a separate small service, not a new Next.js build or a database migration.
   DKIM-signed Kumo relay, so total OVH/MailHub outage cannot suppress that warning.
   It posts sanitized status back to the dashboard; no SMTP listener/DNS/routing
   policies are changed. Ambiguous injection timeouts are not blindly retried.
+  Linux request workers fork the already loaded monitor, so imports and interpreter
+  teardown cannot consume each probe's five-second deadline under its 5% CPU quota.
+  DNS and body reads still have a parent-enforced deadline and kill/reap boundary.
+  Stage logs contain elapsed seconds and cgroup CPU throttling deltas on a timeout,
+  without URLs, tokens, response bodies or complete network addresses.
+- Runtime freshness uses the end of collection. The resource sample's start time
+  remains unchanged for CPU deltas and history. Collection stage durations are
+  stored in each snapshot and the journal; unknown-runtime mail gives a fixed
+  reason code and observation age so a slow collector can be distinguished from
+  an unavailable log source.
   A check has a 32-second monotonic budget inside the unchanged 40-second systemd
   limit, reserving six seconds for the return heartbeat. Each network operation
   runs in a child with a wall-clock deadline (including DNS and response reads);

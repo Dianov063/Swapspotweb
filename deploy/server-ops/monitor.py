@@ -135,6 +135,8 @@ def cache_sizes(container):
 
 
 def collect(config, db, now):
+    started = checkpoint = time.monotonic()
+    stages = {}
     raw = get_value(db, 'raw', {})
     elapsed = now - raw.get('ts', now)
     previous = db.execute('SELECT data FROM samples ORDER BY ts DESC LIMIT 1').fetchone()
@@ -220,6 +222,8 @@ def collect(config, db, now):
             p['volumes_measured']=p.get('volumes_measured',0)+1
     put_value(db,'volume_sizes',{v['Name']:sizes[v['Name']] for v in volumes if v['Name'] in sizes})
     put_value(db, 'raw', {'ts': now, 'cpu_total': cpu_total, 'cpu_idle': cpu_idle, 'containers': current})
+    stages['resources_ms'] = round((time.monotonic() - checkpoint) * 1000)
+    checkpoint = time.monotonic()
     access, gap = read_access(Path(config['access_dir']), db)
     sample['log_gap'] = gap
     for name, counts in access.items():
@@ -227,6 +231,8 @@ def collect(config, db, now):
             # Redirects or short-lived compose projects can have traffic without a running container.
             sample['projects'][name] = {'cpu_seconds': 0, 'cpu_pct': None, 'memory': 0, 'container_count': 0}
         sample['projects'][name].update(counts)
+    stages['access_logs_ms'] = round((time.monotonic() - checkpoint) * 1000)
+    checkpoint = time.monotonic()
     sample['probes'] = {'site': probe('https://www.swapspot.org/api/health'), 'platform': probe('https://platform.hubmail.vip/ready')}
     targets = {'ledgerhound': 'https://ledgerhound.vip', 'towhub_web': 'https://towhub.vip',
       'voicedata_beta': 'https://voicedata.hubmail.vip', 'mailhub': 'https://hubmail.vip',
@@ -268,7 +274,13 @@ def collect(config, db, now):
     sample['scheduled_jobs'] = {name: dict(scheduled_job_status(job['status_path'], now,
         job['max_age_seconds']), project=job['project'])
         for name, job in config.get('scheduled_jobs', {}).items()}
+    stages['probes_and_jobs_ms'] = round((time.monotonic() - checkpoint) * 1000)
+    checkpoint = time.monotonic()
     application_checks(sample, config, previous, now)
+    stages['application_checks_ms'] = round((time.monotonic() - checkpoint) * 1000)
+    sample['collection_finished_at'] = int(time.time())
+    sample['collection_duration_ms'] = round((time.monotonic() - started) * 1000)
+    sample['collection_stages_ms'] = stages
     return sample, previous
 
 
@@ -294,7 +306,9 @@ def run(config_path):
         pending.write_text(json.dumps(sample));pending.chmod(0o644);pending.replace(directory/'snapshot.json')
         db.close()
         print(json.dumps({'ts':now,'projects':len(sample['projects']),'incidents':len(sample['incidents']),
-                          'notification_pending':sample['notification_pending'],'errors':sample['collector_errors']}))
+                          'notification_pending':sample['notification_pending'],'errors':sample['collector_errors'],
+                          'collection_duration_ms':sample.get('collection_duration_ms'),
+                          'collection_stages_ms':sample.get('collection_stages_ms')}))
 
 
 if __name__ == '__main__':

@@ -171,8 +171,15 @@ def assess(observations, now):
             findings.append(dict(code=code, project=project, severity='warning', message=message,
                                  after=2, blocksRecovery=list(blocked)))
         if not known:
+            stamp = row.get('collected_at') if isinstance(row, dict) else None
+            age = str(now - stamp) if type(stamp) is int else 'unknown'
+            reason = row.get('reason') if isinstance(row, dict) else None
+            allowed = {'deadline', 'unavailable', 'output_limit', 'invalid_summary', 'line_limit',
+                       'identity_unavailable', 'container_changed', 'container_window_partial'}
+            reason = reason if reason in allowed else 'schema_or_freshness'
             add('runtime_collection_unknown', 'Runtime-счётчики недоступны или окно неполное; '
-                'отсутствие данных не означает отсутствие ошибок.', ERROR_CODES)
+                'отсутствие данных не означает отсутствие ошибок. '
+                f'Диагностика: {reason}; возраст наблюдения {age} с.', ERROR_CODES)
             continue
         if counts['cache_write_errors']:
             add(ERROR_CODES[0], f"Ошибки записи runtime-кеша: {counts['cache_write_errors']} строк за последние 5 минут. "
