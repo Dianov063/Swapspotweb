@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
 const sessionName = "swapspot_assistant_session";
@@ -181,5 +182,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return respond({ ok: true });
   }
   if (action === "reset") return respond({ ok: true });
+  if (action === "publish" && typeof data.profile_url === "string" && URL.canParse(data.profile_url)) {
+    const path = new URL(data.profile_url).pathname;
+    if (/^\/helpers\/[a-z0-9-]+$/.test(path)) revalidatePath(path);
+  }
   return respond(data);
 }
