@@ -12,7 +12,7 @@ export default function Categories({
   dictionary: Dictionary;
 }) {
   return (
-    <section id="categories" className="mx-auto max-w-wrap px-6 pb-[clamp(48px,6vw,86px)]">
+    <section id="categories" className="mx-auto max-w-wrap px-4 pb-[clamp(48px,6vw,86px)] sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[560px]">
           <Eyebrow>{dictionary.categories.eyebrow}</Eyebrow>
@@ -25,7 +25,7 @@ export default function Categories({
         </p>
       </div>
 
-      <div className="mt-[38px] grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mt-7 grid grid-cols-2 gap-3 hyphens-auto [overflow-wrap:anywhere] sm:mt-[38px] sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {categories.map((c) => {
           const Icon = c.icon;
           const name =
@@ -38,16 +38,14 @@ export default function Categories({
             <Link
               key={c.slug}
               href={localizedPath(locale, `/categories/${c.slug}`)}
-              className="group flex flex-col gap-3.5 rounded-card-md border border-line bg-surface p-[24px_20px] shadow-card-sm transition-all duration-150 hover:-translate-y-[3px] hover:border-green hover:shadow-card"
+              className="group flex min-w-0 flex-col gap-3 rounded-card-md border border-line bg-surface p-3.5 shadow-card-sm transition-all duration-150 hover:-translate-y-[3px] hover:border-green hover:shadow-card sm:gap-3.5 sm:p-[24px_20px]"
             >
-              <span className="grid h-[50px] w-[50px] place-items-center rounded-[14px] bg-green-soft text-green">
-                <Icon className="h-[25px] w-[25px]" />
+              <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-green-soft text-green sm:h-[50px] sm:w-[50px]">
+                <Icon className="h-5 w-5 sm:h-[25px] sm:w-[25px]" />
               </span>
-              <div>
-                <div className="font-head text-[17px] font-bold text-ink">
-                  {name}
-                </div>
-              </div>
+              <span className="font-head text-[15px] font-bold leading-snug text-ink sm:text-[17px] sm:leading-normal">
+                {name}
+              </span>
             </Link>
           );
         })}
