@@ -1,6 +1,12 @@
-import { Instagram, Music2, ShieldCheck, Sparkles } from "lucide-react";
+import { Instagram, Music2, ShieldCheck, Sparkles, Youtube } from "lucide-react";
 import AppStoreButtons from "./AppStoreButtons";
 import { dictionaries, defaultLocale, type Dictionary, type Locale } from "@/lib/i18n";
+
+const socialLinks = [
+  { label: "Instagram", href: "https://www.instagram.com/swapspotapp/", Icon: Instagram },
+  { label: "TikTok", href: "https://www.tiktok.com/@getswapspot", Icon: Music2 },
+  { label: "YouTube", href: "https://www.youtube.com/@swapspotorg", Icon: Youtube },
+];
 
 export default function AppDownloadStrip({
   locale = defaultLocale,
@@ -38,19 +44,20 @@ export default function AppDownloadStrip({
 
         <div className="flex flex-col items-start gap-3 lg:items-end">
           <AppStoreButtons locale={locale} className="justify-start lg:justify-end" />
-          <div
-            aria-label="SwapSpot social links coming soon"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <span className="inline-flex h-10 items-center gap-2 rounded-full border border-green/15 bg-surface/80 px-4 text-[13px] font-extrabold text-green-deep shadow-card-sm">
-              <Instagram className="h-4 w-4" />
-              Instagram
-            </span>
-            <span className="inline-flex h-10 items-center gap-2 rounded-full border border-green/15 bg-surface/80 px-4 text-[13px] font-extrabold text-green-deep shadow-card-sm">
-              <Music2 className="h-4 w-4" />
-              TikTok
-            </span>
-          </div>
+          <nav aria-label="SwapSpot on social media" className="flex flex-wrap items-center gap-2">
+            {socialLinks.map(({ label, href, Icon }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center gap-2 rounded-full border border-green/15 bg-surface/80 px-4 text-[13px] font-extrabold text-green-deep shadow-card-sm hover:border-green/35 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
+              >
+                <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {label}
+              </a>
+            ))}
+          </nav>
         </div>
       </div>
     </section>
