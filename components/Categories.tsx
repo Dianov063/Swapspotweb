@@ -25,7 +25,7 @@ export default function Categories({
         </p>
       </div>
 
-      <div className="mt-7 grid grid-cols-2 gap-3 hyphens-auto [overflow-wrap:anywhere] sm:mt-[38px] sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+      <div className="mt-7 grid grid-cols-1 gap-3 hyphens-auto [overflow-wrap:anywhere] min-[384px]:grid-cols-2 sm:mt-[38px] sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {categories.map((c) => {
           const Icon = c.icon;
           const name =
@@ -38,12 +38,12 @@ export default function Categories({
             <Link
               key={c.slug}
               href={localizedPath(locale, `/categories/${c.slug}`)}
-              className="group flex min-w-0 flex-col gap-3 rounded-card-md border border-line bg-surface p-3.5 shadow-card-sm transition-all duration-150 hover:-translate-y-[3px] hover:border-green hover:shadow-card sm:gap-3.5 sm:p-[24px_20px]"
+              className="group flex min-w-0 items-center gap-3 rounded-card-md border border-line bg-surface p-3 shadow-card-sm transition-all duration-150 hover:-translate-y-[3px] hover:border-green hover:shadow-card min-[384px]:flex-col min-[384px]:items-start sm:gap-3.5 sm:p-[24px_20px]"
             >
-              <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-green-soft text-green sm:h-[50px] sm:w-[50px]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-green-soft text-green sm:h-[50px] sm:w-[50px]">
                 <Icon className="h-5 w-5 sm:h-[25px] sm:w-[25px]" />
               </span>
-              <span className="font-head text-[15px] font-bold leading-snug text-ink sm:text-[17px] sm:leading-normal">
+              <span className="min-w-0 font-head text-[15px] font-bold leading-snug text-ink sm:text-[17px] sm:leading-normal">
                 {name}
               </span>
             </Link>
