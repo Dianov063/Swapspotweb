@@ -25,6 +25,7 @@ const resetPageCsp = [
 
 const nextConfig = {
   output: "standalone",
+  assetPrefix: process.env.SWAPSPOT_ASSISTANT_ASSET_PREFIX || undefined,
   turbopack: {
     root: __dirname,
   },
