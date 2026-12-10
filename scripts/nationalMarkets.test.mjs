@@ -188,6 +188,7 @@ test('real public-directory sitemap filtering excludes legacy demo identities an
    return {ok:true,json:async()=>rows};
   }},
   '@/lib/data':{categories:[],cities:[]},'@/lib/directoryStrings':{},'@/lib/priceFormat':{},
+  '@/lib/readDirectoryPage':await import('../lib/readDirectoryPage.ts'),
  },{process:{env:{}},URLSearchParams});
  const index=await module.getSitemapDirectory();
  assert.deepEqual([...index.helperSlugs],['real-fixture-1111111111'],JSON.stringify(calls));
