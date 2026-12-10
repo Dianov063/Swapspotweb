@@ -43,7 +43,7 @@ export default function Categories({
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-green-soft text-green sm:h-[50px] sm:w-[50px]">
                 <Icon className="h-5 w-5 sm:h-[25px] sm:w-[25px]" />
               </span>
-              <span className="min-w-0 font-head text-[15px] font-bold leading-snug text-ink sm:text-[17px] sm:leading-normal">
+              <span className="w-full min-w-0 font-head text-[15px] font-bold leading-snug text-ink sm:text-[17px] sm:leading-normal">
                 {name}
               </span>
             </Link>
