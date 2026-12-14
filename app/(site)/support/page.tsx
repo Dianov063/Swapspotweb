@@ -62,6 +62,42 @@ export default function SupportPage() {
             Operating under USPROJECT LLC · EIN 83-3989558 · New York, USA
           </p>
         </section>
+
+        <section
+          id="claude-mcp"
+          aria-labelledby="claude-mcp-title"
+          className="mt-5 scroll-mt-24 rounded-card border border-line bg-surface p-6 shadow-card-sm"
+        >
+          <h2 id="claude-mcp-title" className="font-head text-[24px] font-extrabold text-ink">
+            SwapSpot in Claude
+          </h2>
+          <p className="mt-3 text-[15px] leading-[1.55] text-ink-soft">
+            Use the SwapSpot MCP pilot to search public service listings and prepare private service drafts.
+          </p>
+          <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] leading-[1.55] text-ink-soft">
+            <li>
+              Open the{" "}
+              <a className="font-bold text-green underline" href="https://claude.ai/plugins">
+                Claude Plugins page
+              </a>{" "}
+              and choose <strong>Add</strong>, then <strong>Add custom connector</strong>.
+            </li>
+            <li>
+              Enter <code className="break-all">https://www.swapspot.org/mcp</code> and enable
+              SwapSpot in the chat. If Claude asks how to sign in, choose <strong>OAuth</strong> and{" "}
+              <strong>Automatic registration</strong>.
+            </li>
+          </ol>
+          <p className="mt-4 text-[15px] leading-[1.55] text-ink-soft">
+            Ask Claude to find someone to mount a TV in Queens on Saturday for up to $100.
+            Then try “What about Sunday?” Confirm the time with the helper if their schedule is unknown.
+          </p>
+          <p className="mt-3 text-[15px] leading-[1.55] text-ink-soft">
+            To prepare a draft, describe each service and its rate. Sign in with a SwapSpot pilot account
+            when prompted, then open the private review link in SwapSpot to check and confirm the draft.
+            Confirmed test listings appear in the pilot environment.
+          </p>
+        </section>
       </main>
       <Footer />
     </>
