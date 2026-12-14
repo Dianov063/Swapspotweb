@@ -118,7 +118,11 @@ class RuntimeTest(unittest.TestCase):
             with patch.object(runtime, 'identity', side_effect=identities), \
                     patch.object(runtime, 'bounded_output', return_value=(0, json.dumps(summary()).encode())):
                 row = runtime.collect_one('towhub_web', time.monotonic() + 8)
-            self.assertFalse(row['ok']); self.assertNotIn('counts', row)
+            self.assertFalse(row['ok'])
+            if row['reason'] == 'container_window_partial':
+                self.assertIn('counts', row)  # partial errors remain visible, not healthy zeros
+            else:
+                self.assertNotIn('counts', row)
             self.assertIn(row['reason'], ('container_changed', 'container_window_partial'))
 
     def test_full_current_container_coverage_known(self):
@@ -177,7 +181,10 @@ class RuntimeTest(unittest.TestCase):
                 runtime.bounded_output([sys.executable, '-c', worker], time.monotonic() + 1, 64)
             self.assertTrue(pidfile.exists())
             stat = Path('/proc')/pidfile.read_text()/'stat'
-            self.assertTrue(not stat.exists() or stat.read_text().split()[2] == 'Z')
+            try:
+                self.assertEqual(stat.read_text().split()[2], 'Z')
+            except FileNotFoundError:
+                pass  # The child may finish between checking /proc and reading it.
 
     def test_timing_missing_is_not_zero_and_no_raw_metadata(self):
         target = {}; observe(target, {'duration': 6, 'status': 0, 'uri': 'secret', 'upstream_headers_ms': ''})

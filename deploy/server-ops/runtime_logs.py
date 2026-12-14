@@ -141,7 +141,9 @@ def collect_one(project, deadline):
         if before != after:
             raise ObservationError('container_changed')
         out['coverage_seconds'] = max(0, min(300, int(time.time() - before[2])))
+        out.update(counts={k: row[k] for k in COUNTERS}, lines_examined=row['lines_examined'], at_line_limit=False)
         if out['coverage_seconds'] < 300:
+            out['phase'] = 'new_container_window'
             raise ObservationError('container_window_partial')
         out.update(ok=True, counts={k: row[k] for k in COUNTERS},
                    lines_examined=row['lines_examined'], at_line_limit=False)
@@ -155,6 +157,22 @@ def collect(now, budget=8):
     deadline = time.monotonic() + budget
     with ThreadPoolExecutor(max_workers=2) as pool:
         return dict(zip(TARGETS, pool.map(lambda p: collect_one(p, deadline), TARGETS)))
+
+
+def warming(row, now):
+    if not isinstance(row, dict) or row.get('reason') != 'container_window_partial':return False
+    try:
+        started = dt.datetime.fromisoformat(row['container_started_at'].replace('Z','+00:00'))
+        age = now - started.timestamp()
+        counts = row.get('counts')
+        return (started.tzinfo is not None and 0 <= age < 300 and type(row.get('coverage_seconds')) is int
+                and abs(age-row['coverage_seconds']) <= 15 and row.get('window') == WINDOW
+                and type(row.get('collected_at')) is int and -30 <= now-row['collected_at'] <= 120
+                and re.fullmatch('[0-9a-f]{64}',row.get('container_id','')) is not None
+                and isinstance(counts,dict) and set(counts)==set(COUNTERS)
+                and all(type(v) is int and 0<=v<=LIMIT for v in counts.values())
+                and row.get('at_line_limit') is False)
+    except (ValueError,TypeError,KeyError,AttributeError):return False
 
 
 def assess(observations, now):
@@ -171,6 +189,7 @@ def assess(observations, now):
             findings.append(dict(code=code, project=project, severity='warning', message=message,
                                  after=2, blocksRecovery=list(blocked)))
         if not known:
+            is_warming = warming(row, now)
             stamp = row.get('collected_at') if isinstance(row, dict) else None
             age = str(now - stamp) if type(stamp) is int else 'unknown'
             reason = row.get('reason') if isinstance(row, dict) else None
@@ -180,6 +199,13 @@ def assess(observations, now):
             add('runtime_collection_unknown', 'Runtime-счётчики недоступны или окно неполное; '
                 'отсутствие данных не означает отсутствие ошибок. '
                 f'Диагностика: {reason}; возраст наблюдения {age} с.', ERROR_CODES)
+            if is_warming:
+                # Still present and blocks recovery: partial coverage never becomes
+                # healthy zeros. Six bad ticks also catch continuously replaced containers.
+                findings[-1]['after'] = 6
+                findings[-1]['message'] += ' Новый контейнер: накапливается полное пятиминутное окно.'
+                for counter, code in [('cache_write_errors',ERROR_CODES[0]),('other_error_lines',ERROR_CODES[1])]:
+                    if counts[counter]:add(code, f'Ошибки уже в неполном окне нового контейнера: {counts[counter]} строк.', ERROR_CODES)
             continue
         if counts['cache_write_errors']:
             add(ERROR_CODES[0], f"Ошибки записи runtime-кеша: {counts['cache_write_errors']} строк за последние 5 минут. "

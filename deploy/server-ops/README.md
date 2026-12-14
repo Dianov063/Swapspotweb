@@ -178,3 +178,38 @@ fixtures, unchanged response routing, and unchanged public privacy/security
 headers. Use the exact installed Caddy image and compare adapted configurations
 after removing only the new map/log_append/filter entries. Keep a guarded
 rollback to the exact prior Caddy bytes, collector release and dashboard image.
+
+## Bounded evidence and deployment windows (2026-12-14)
+
+The collector saves individual 5xx evidence in the additive `http_events` table:
+at most 100 events per project per interval, 5000 rows total, and 30 days. Minute
+samples retain only the observed event count; details are not duplicated there.
+The authenticated `/api/http-events` returns the latest 100. Events contain only
+allowlisted method/path/agent classes, masked socket-peer networks and measured
+timings. Unavailable latency is null. IDs deduplicate inode/offset/timestamp and
+are not application trace IDs. Container/image IDs are observations at collection
+time, not proof of the specific upstream that served an earlier request. Rotated
+historical logs cannot be reconstructed by this feature.
+
+Docker `/system/df` and three fixed release-directory sizes are measured at most
+once per 15 minutes, with a four-second Docker timeout and one second per `du`.
+Failure preserves the previous measurement, marks it unavailable and reports its
+age. Category deltas are between these measurements, not necessarily the alert
+window. Shared layers prevent summing categories into reclaimable disk space.
+Slow alerts include observed headers versus complete-transfer timings without
+claiming isolated application rendering time.
+
+A validated new runtime container remains unknown until its full five-minute
+window exists. Its unknown alert waits six bad collector ticks instead of two;
+continuous replacements still alert. Existing runtime incidents cannot recover
+on partial data, and errors actually observed in a partial window still alert.
+Invalid clocks, missing counters and other collection failures retain the normal
+two-tick alert. HTTP, unhealthy-container and OOM protections are unchanged.
+
+Run all Python tests and both JavaScript syntax checks locally, then validate the
+collector under its actual 15% CPU/192MiB/55-second limits against copied state,
+without transition/delivery. Test authenticated seven-day history and events in
+a private dashboard at 0.25 CPU/96MiB before replacing the production dashboard.
+Rollback restores the exact previous collector symlink and dashboard image;
+preserve history/outbox and the backward-compatible event table. No Caddy,
+external watchdog, recipient or mail credential change is required.

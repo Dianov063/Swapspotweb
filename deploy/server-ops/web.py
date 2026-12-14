@@ -7,6 +7,7 @@ import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from contextlib import closing
 from urllib.parse import parse_qs, urlsplit
 
 from core import signed_session, valid_session
@@ -54,11 +55,17 @@ class Handler(BaseHTTPRequestHandler):
                 pending=bool(snap.get('notification_oldest') and time.time()-snap['notification_oldest']>300)
                 return self.respond(200 if age<180 else 503,{'ok':age<180,'age_seconds':age,'notification_backlog':pending})
             except Exception:return self.respond(503,{'ok':False})
-        if path in ['/', '/app.js','/traffic.js','/style.css']:
-            name={'/':'index.html','/app.js':'app.js','/traffic.js':'traffic.js','/style.css':'style.css'}[path]
-            kind={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/traffic.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
+        if path in ['/', '/app.js','/traffic.js','/diagnostics.js','/style.css']:
+            name={'/':'index.html','/app.js':'app.js','/traffic.js':'traffic.js','/diagnostics.js':'diagnostics.js','/style.css':'style.css'}[path]
+            kind={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/traffic.js':'text/javascript; charset=utf-8','/diagnostics.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
             return self.respond(200,(Path(__file__).parent/name).read_bytes(),kind)
         if not self.authenticated():return self.respond(401,{'error':'Unauthorized'})
+        if path=='/api/http-events':
+            try:
+                with closing(sqlite3.connect('file:'+str(STATE/'history.db')+'?mode=ro',uri=True,timeout=3)) as db:
+                    rows=[{**json.loads(r[3]),'event_id':r[0],'ts':r[1],'project':r[2]} for r in db.execute('SELECT event_id,ts,project,data FROM http_events ORDER BY ts DESC,event_id DESC LIMIT 100')]
+                return self.respond(200,{'events':rows,'retention':'30 дней, максимум 5000 событий; показаны последние 100. ID события не является трассировкой запроса приложения.'})
+            except sqlite3.OperationalError:return self.respond(503,{'error':'История 5xx ещё не инициализирована.'})
         if path=='/api/state':
             try:
                 hours=int(parse_qs(urlsplit(self.path).query).get('hours',['24'])[0]);hours=hours if hours in [12,24,168,720] else 24

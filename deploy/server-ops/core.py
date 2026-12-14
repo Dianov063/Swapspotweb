@@ -161,7 +161,8 @@ def evaluate(s, previous, history):
         if req >= 20 and err >= 5 and err / req >= .05:
             add("http_5xx", p, "critical" if err / req >= .2 else "warning", "Рост HTTP 5xx за пять минут", 2)
         if req >= 20 and slow / req >= .2:
-            add("http_slow", p, "warning", "Более 20% ответов дольше трёх секунд", 3)
+            from diagnostics import slow_summary
+            add("http_slow", p, "warning", "Более 20% ответов дольше трёх секунд. "+slow_summary(recent,p), 3)
         baseline = [h for h in history if s["ts"] - 3600 <= h["ts"] <= s["ts"] - 300]
         if len(baseline) >= 30:
             baseline_rpm = sum(h["projects"].get(p, {}).get("requests", 0) for h in baseline) / len(baseline)
@@ -185,7 +186,8 @@ def evaluate(s, previous, history):
         base = older[0]
         growth = (base["host"]["disk_free"] - host["disk_free"]) * 3600 / (s["ts"] - base["ts"])
         if growth > GIB:
-            add("disk_growth", "host", "warning", "Диск растёт быстрее 1 ГиБ в час")
+            from diagnostics import disk_summary
+            add("disk_growth", "host", "warning", "Диск растёт быстрее 1 ГиБ в час. "+disk_summary(s.get('docker_storage')))
         for p, item in s["projects"].items():
             old = base["projects"].get(p, {}).get("cache_bytes")
             if old is not None and (item.get("cache_bytes", old) - old) * 3600 / (s["ts"] - base["ts"]) > 256 * 1024 ** 2:

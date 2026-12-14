@@ -16,6 +16,7 @@ from ledgerhound import collect as collect_ledgerhound
 from runtime_logs import collect as collect_runtime_logs
 from access_timing import observe as observe_timing
 from traffic_profile import observe as observe_traffic
+from diagnostics import observe as observe_error, save_events, storage
 
 
 class DockerConnection(http.client.HTTPConnection):
@@ -92,7 +93,10 @@ def read_access(directory, db):
         cursors[key] = offset + end
         budget -= len(chunk)
         gap = gap or cursors[key] < stat.st_size
+        position = offset
         for line in chunk.splitlines():
+            event_identity = key+':'+str(position)
+            position += len(line)+1
             try:
                 row = json.loads(line)
                 # Caddy can emit a redirect before log_append executes. Its dedicated
@@ -117,6 +121,7 @@ def read_access(directory, db):
                 target['routes'][route] = target['routes'].get(route, 0) + 1
                 observe_traffic(target, row)
                 observe_timing(target, row)
+                observe_error(target, row, event_identity)
             except (ValueError, TypeError):
                 gap = True
     put_value(db, 'log_cursors', cursors)
@@ -152,6 +157,7 @@ def collect(config, db, now):
       'mem_available': mem['MemAvailable'], 'mem_total': mem['MemTotal'], 'cores': os.cpu_count(),
       'load': os.getloadavg()[0], 'cpu_pct': host_cpu}, 'projects': {}, 'services': {}, 'service_ids': {}, 'collector_errors': []}
     current = {}
+    sample['service_versions'] = {}
     inventory = docker('/containers/json?all=true')
     containers = [c for c in inventory if c.get('State') in ('running', 'paused')]
     cached = get_value(db, 'cache_sizes', {})
@@ -166,6 +172,8 @@ def collect(config, db, now):
             stats = docker('/containers/'+cid+'/stats?stream=false&one-shot=true')
             info = docker('/containers/'+cid+'/json')
             state, limits = info['State'], info['HostConfig']
+            sample['service_versions'].setdefault(project, []).append({'service':service,
+                'container_id':cid, 'image_id':info.get('Image'), 'started_at':state.get('StartedAt')})
             usage = stats['cpu_stats']['cpu_usage']['total_usage']
             old = raw.get('containers', {}).get(cid)
             seconds = max(0, (usage - old['usage']) / 1e9) if old and elapsed > 0 else 0
@@ -276,6 +284,7 @@ def collect(config, db, now):
         for name, job in config.get('scheduled_jobs', {}).items()}
     stages['probes_and_jobs_ms'] = round((time.monotonic() - checkpoint) * 1000)
     checkpoint = time.monotonic()
+    sample['docker_storage'] = storage(db, docker, now)
     application_checks(sample, config, previous, now)
     stages['application_checks_ms'] = round((time.monotonic() - checkpoint) * 1000)
     sample['collection_finished_at'] = int(time.time())
@@ -294,6 +303,10 @@ def run(config_path):
         history = [json.loads(r[0]) for r in db.execute('SELECT data FROM samples WHERE ts>? ORDER BY ts', (now-3900,))]
         sample, previous = collect(config,db,now)
         transition(db,evaluate(sample,previous,history),now,config.get('project_recipients'))
+        save_events(db,sample)
+        # Keep detailed events only in their capped table, not duplicated in seven
+        # days of minute samples or the public owner snapshot.
+        for project in sample['projects'].values():project.pop('http_events',None)
         save_sample(db,sample)
         digest(db,now)
         db.commit()
