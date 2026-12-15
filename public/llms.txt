@@ -1,0 +1,13 @@
+# SwapSpot
+
+> SwapSpot is a marketplace for local services. Use its public catalog to find local helpers. Helpers can prepare service drafts in the SwapSpot test pilot.
+
+## Model Context Protocol
+
+- [SwapSpot MCP setup guide](https://www.swapspot.org/ai-assistants): Connection instructions, example prompts, and links to localized versions.
+- [SwapSpot MCP server](https://www.swapspot.org/mcp): Remote Streamable HTTP endpoint. Public search and catalog tools are available without a SwapSpot login. The private draft tools use OAuth scope `swapspot:drafts`. Drafts and publication are in the test pilot, with owner confirmation in SwapSpot.
+
+## Public catalog
+
+- [Find services](https://www.swapspot.org/services): Browse public service listings by category and area.
+- [Browse helpers](https://www.swapspot.org/helpers): Find public helper profiles.

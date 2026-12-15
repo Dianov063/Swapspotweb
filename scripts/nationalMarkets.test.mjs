@@ -8,6 +8,7 @@ import {parseLanguagesPayload,siteLanguages} from '../lib/languagesCore.ts';
 import {locales,localeNames} from '../lib/locales.ts';
 import {isLocalePackBundled,ensureLocaleTables} from '../lib/localePacks.ts';
 import {getDictionary} from '../lib/i18n.ts';
+import * as assistantGuide from '../lib/assistantGuide.ts';
 
 function pageGate(state){
  const exports={};
@@ -90,6 +91,7 @@ test('real sitemap wiring preserves published country URLs without publishing ot
  const countryModule=await import('../lib/nationalMarkets.ts');
  const state={markets:['IT','NL','BE','PL'].map(code=>({code,status:'active'}))};
  const sitemap=compileModule('../app/sitemap.ts',{
+  '@/lib/assistantGuide':assistantGuide,
   '@/lib/data':{categories:[],cities:[]},'@/lib/languages':{getSiteLanguages:async()=>languages},
   '@/lib/locales':localeModule,'@/lib/publicDirectory':{getSitemapDirectory:async()=>({directoryPairs:[],helperSlugs:[]})},
   '@/lib/markets':{getMarkets:async()=>state.markets,isActive:row=>row.status==='active'},'@/lib/nationalMarkets':countryModule,
@@ -151,6 +153,7 @@ test('actual sitemap includes only active-country pages in explicitly public lan
  let languages=[{code:'en',segment:'en',hreflang:'en',nativeName:'English',dir:'ltr'}];
  let markets=phase1Routes.map(([code])=>({code,status:'preparing'}));
  const sitemap=compileModule('../app/sitemap.ts',{
+  '@/lib/assistantGuide':assistantGuide,
   '@/lib/data':{categories:[],cities:[]},'@/lib/languages':{getSiteLanguages:async()=>languages},
   '@/lib/locales':await import('../lib/locales.ts'),
   '@/lib/publicDirectory':{getSitemapDirectory:async()=>({directoryPairs:[],helperSlugs:[]})},

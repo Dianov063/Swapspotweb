@@ -27,10 +27,13 @@ import {
 } from "../lib/priceFormat.ts";
 import { CONFIRMED_PASS_PRICES, referencePassPrices } from "../lib/storePrices.ts";
 import { categoryName, categorySlugs } from "../lib/categoryNames.ts";
+import { assistantGuideCopy, assistantGuideLanguages, assistantGuidePath } from "../lib/assistantGuide.ts";
 import {
   hasLocalizedVersion,
   hreflangAlternates,
   locales,
+  localizedPath,
+  shippedLanguageRoutes,
   splitLocalePath,
   switchLocalePath,
 } from "../lib/locales.ts";
@@ -39,6 +42,23 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const snapshot = JSON.parse(readFileSync(join(root, "lib/marketsSnapshot.json"), "utf8"));
 // Intl output uses narrow/no-break spaces in some locales; compare with plain spaces.
 const plain = (value) => value.replace(/[  ]/g, " ");
+
+test("the assistant guide preserves language when switching and lists translated alternates", () => {
+  assert.equal(hasLocalizedVersion(assistantGuidePath), true);
+  const candidates = [...shippedLanguageRoutes, { segment: "untranslated", tag: "und", dir: "ltr" }];
+  const languages = assistantGuideLanguages(candidates);
+  assert.deepEqual(languages, shippedLanguageRoutes);
+  for (const { segment, tag } of languages) {
+    const page = localizedPath(segment, assistantGuidePath);
+    const metadata = hreflangAlternates(assistantGuidePath, segment, languages);
+    assert.equal(switchLocalePath(page, "ru", languages), "/ru/ai-assistants");
+    assert.equal(metadata.canonical, page);
+    assert.equal(metadata.languages[tag], page);
+    assert.equal(metadata.languages["x-default"], assistantGuidePath);
+    assert.equal(Object.keys(metadata.languages).length, languages.length + 1);
+    assert.ok(Object.values(assistantGuideCopy(segment)).every((text) => text.trim()));
+  }
+});
 
 const market = (overrides = {}) => ({
   code: "US",

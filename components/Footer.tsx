@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Brand } from "./ui";
+import { assistantGuideCopy, assistantGuidePath } from "@/lib/assistantGuide";
 import {
   defaultLocale,
   dictionaries,
@@ -18,6 +19,7 @@ export default function Footer({
   dictionary?: Dictionary;
   tagline?: string;
 }) {
+  const assistantGuide = assistantGuideCopy(locale);
   const columns = [
     {
       heading: dictionary.footer.product,
@@ -26,6 +28,7 @@ export default function Footer({
         { href: localizedPath(locale, "/#pricing"), label: dictionary.nav.pricing },
         { href: localizedPath(locale, "/#categories"), label: dictionary.nav.categories },
         { href: localizedPath(locale, "/services"), label: directoryStrings(locale).directory },
+        ...(assistantGuide ? [{ href: localizedPath(locale, assistantGuidePath), label: assistantGuide.link }] : []),
         { href: localizedPath(locale, "/#trust"), label: dictionary.nav.trust },
       ],
     },
@@ -79,7 +82,7 @@ export default function Footer({
                 <Link
                   key={l.label}
                   href={l.href}
-                  className="text-[14.5px] transition-colors hover:text-white"
+                  className="text-[14.5px] transition-colors hover:text-white [overflow-wrap:anywhere]"
                 >
                   {l.label}
                 </Link>

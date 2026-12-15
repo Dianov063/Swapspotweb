@@ -122,6 +122,7 @@ export function splitLocalePath(
 // English paths that have a version under /<locale>/ for every site locale.
 const localizedPatterns = [
   /^\/$/,
+  /^\/ai-assistants$/,
   /^\/services$/,
   /^\/services\/[^/]+\/[^/]+$/,
   /^\/helpers$/,

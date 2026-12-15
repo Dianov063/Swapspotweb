@@ -1,4 +1,4 @@
-import HeaderClient from "./HeaderClient";
+import HeaderClient, { type LanguageOption } from "./HeaderClient";
 import { defaultLocale, getDictionary, type Dictionary, type Locale } from "@/lib/i18n";
 import { languageOptions } from "@/lib/languages";
 
@@ -9,9 +9,11 @@ import { languageOptions } from "@/lib/languages";
 export default async function Header({
   locale = defaultLocale,
   dictionary = getDictionary(locale),
+  languages,
 }: {
   locale?: Locale;
   dictionary?: Dictionary;
+  languages?: LanguageOption[];
 }) {
-  return <HeaderClient locale={locale} dictionary={{ nav: dictionary.nav }} languages={await languageOptions()} />;
+  return <HeaderClient locale={locale} dictionary={{ nav: dictionary.nav }} languages={languages ?? await languageOptions()} />;
 }

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { assistantGuideLanguages, assistantGuidePath } from "@/lib/assistantGuide";
 import { categories, cities } from "@/lib/data";
 import { getSiteLanguages } from "@/lib/languages";
 import { absoluteLanguageAlternates, localizedPath, siteUrl, type LanguageRoute } from "@/lib/locales";
@@ -50,6 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...localizedEntries("/", languages, { changeFrequency: "weekly", priority: 1 }),
     ...localizedEntries("/services", languages, { changeFrequency: "weekly", priority: 0.7 }),
     ...localizedEntries("/helpers", languages, { changeFrequency: "weekly", priority: 0.7 }),
+    ...localizedEntries(assistantGuidePath, assistantGuideLanguages(languages), { changeFrequency: "monthly" }),
     ...categories.flatMap((category) =>
       localizedEntries(`/categories/${category.slug}`, languages, { changeFrequency: "weekly", priority: 0.6 }),
     ),
