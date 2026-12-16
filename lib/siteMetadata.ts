@@ -38,8 +38,7 @@ export function baseMetadata({
     },
     twitter: { card: "summary_large_image", title, description },
     icons: {
-      icon:
-        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231B6B45'/%3E%3Cpath d='M50 28c-9 0-16 7-16 16 0 12 16 28 16 28s16-16 16-28c0-9-7-16-16-16z' fill='%23fff'/%3E%3Ccircle cx='50' cy='44' r='6.5' fill='%231B6B45'/%3E%3C/svg%3E",
+      icon: { url: "/swapspot-icon.svg", type: "image/svg+xml" },
     },
   };
 }
